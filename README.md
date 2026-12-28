@@ -1,6 +1,6 @@
 # Griffbereit
 
-App zum Nachschlagen eigener Notfall-Zusammenfassungen: Kapitelregister, Themenseiten, Fließschemata (als Schema oder Schritt für Schritt), Tabellen, Suche mit Synonymen, Merkliste. Offline nutzbar, installierbar auf dem Homebildschirm.
+App zum Nachschlagen eigener Notfall-Zusammenfassungen: Kapitelregister, Themenseiten, Fließschemata (als Linienplan oder Schritt für Schritt), Tabellen, Suche mit Synonymen, Merkliste. Offline nutzbar, installierbar auf dem Homebildschirm.
 
 Das Repo enthält **keine Inhalte**. Sie kommen als `griffbereit-inhalte.txt` über „Inhalte einfügen“ in die App und bleiben im Speicher des Geräts.
 
@@ -22,6 +22,10 @@ Das Repo enthält **keine Inhalte**. Sie kommen als `griffbereit-inhalte.txt` ü
     %% ende                                   Pflicht
 
 `S.34` im Text verlinkt das Thema auf Buchseite 34.
+
+## Linienplan
+
+`schema.js` verteilt die Knoten selbst: Reihen (`+`) beeinflussen nur die Reihenfolge. Farbe der Linie: Ziel `n` rot, `w` orange, `o` grün, sonst wie davor. Kurze Enden werden Stichgleise. Schrift: Sofia Sans Semi Condensed (SIL Open Font License).
 
 ## App ändern
 

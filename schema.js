@@ -1,113 +1,158 @@
-// Zeichnet die Pfeile eines Fließschemas anhand der gemessenen Knoten.
-// Pfeile verlassen einen Knoten unten und kommen oben an. Waagerechte Stücke laufen zwischen den Reihen auf eigenen
-// Spuren, senkrechte Stücke an übersprungenen Reihen vorbei durch freie Lücken. Nachbarn einer Reihe verbindet ein gerader Pfeil.
-function zeichne(box, f, esc) {
-  const rows = [...box.querySelectorAll('.rw')], svg = box.querySelector('svg');
-  if (!rows.length || !box.clientWidth) return;
-  const ort = {}; f.r.forEach((r, i) => r.forEach((n, j) => { ort[n.id] = { r: i, c: j }; }));
-  const el = {}; box.querySelectorAll('[data-n]').forEach(e => { el[e.dataset.n] = e; });
-  const mess = () => {
-    const B = box.getBoundingClientRect(), p = {};
-    for (const k in el) { const q = el[k].getBoundingClientRect(); p[k] = { l: q.left - B.left, r: q.right - B.left, t: q.top - B.top, b: q.bottom - B.top, x: (q.left + q.right) / 2 - B.left, y: (q.top + q.bottom) / 2 - B.top }; }
-    return { p, w: B.width };
+// Zeichnet ein Fließschema als Linienplan. Jeder Knoten ist ein Halt auf einer senkrechten Linie, der Text steht rechts daneben.
+// Enden mit kurzem Text werden Stichgleise am Halt davor. Verzweigungen laufen in Spalten nebeneinander, wenn die Breite reicht,
+// sonst an den Halten vorbei auf Nebengleisen. Alle Anordnungen werden durchgerechnet, die kürzeste gewinnt, bei Nähe die mit Spalten.
+// htm(text) liefert HTML mit Seitenverweisen, esc(text) nur maskierten Text.
+function zeichne(box, f, htm, esc) {
+  const W = box.clientWidth; if (!W) return;
+  const alle = f.r.flat(), N = {}; alle.forEach((n, i) => { N[n.id] = { ...n, i }; });
+  const E = f.e.map((e, i) => ({ ...e, i }));
+  const aus = {}, ein = {}; for (const n of alle) { aus[n.id] = []; ein[n.id] = []; } for (const e of E) { aus[e.a].push(e); ein[e.b].push(e); }
+  // Rückwege: Pfeile auf einen Halt, der gerade durchlaufen wird
+  const farbe = {}, geh = id => { farbe[id] = 1; for (const e of aus[id]) { if (farbe[e.b] === 1) e.rueck = true; else if (!farbe[e.b]) geh(e.b); } farbe[id] = 2; };
+  for (const n of alle) if (!ein[n.id].length || n === alle[0]) if (!farbe[n.id]) geh(n.id);
+  for (const n of alle) if (!farbe[n.id]) geh(n.id);
+  const vor = id => aus[id].filter(e => !e.rueck);
+  const laenge = n => [n.t, ...n.d].join(' ').length;
+  const stich = new Set(alle.filter(n => !aus[n.id].length && ein[n.id].length && ein[n.id].every(e => aus[e.a].length > 1) && (ein[n.id].length === 1 || laenge(n) < 110)).map(n => n.id));
+  const halte = alle.filter(n => !stich.has(n.id)).map(n => n.id);
+  const erreicht = (a, b, w = new Set()) => a === b || vor(a).some(e => !w.has(e.b) && (w.add(e.b), erreicht(e.b, b, w)));
+  // Reihenfolge ohne Rückwege
+  const topo = [], grad = {}; halte.forEach(h => { grad[h] = ein[h].filter(e => !e.rueck).length; });
+  const los = halte.filter(h => !grad[h]); while (los.length) { const h = los.shift(); topo.push(h); for (const e of vor(h)) if (!stich.has(e.b) && !--grad[e.b]) los.push(e.b); }
+  // Linienfarbe: n rot, w orange, o grün, sonst wie die Linie davor
+  const KL = { n: 'n', w: 'w', o: 'o' }, lin = {};
+  for (const h of topo) { const v = ein[h].filter(e => !e.rueck).map(e => lin[e.a]); lin[h] = KL[N[h].a] || (v.length && v.every(x => x === v[0]) && v[0] !== 'o' ? v[0] : 'b'); }
+  const ef = e => stich.has(e.b) ? KL[N[e.b].a] || 'g' : KL[N[e.b].a] || (lin[e.a] === 'o' ? 'b' : lin[e.a]);
+
+  // Halte in höchstens K Spalten verteilen
+  const spalten = K => {
+    const s = {}, vorschlag = {};
+    for (const h of topo) {
+      const v = vorschlag[h] || [];
+      s[h] = v.length ? (v.find(x => x.l === lin[h]) || v[0]).s : 0;
+      const z = vor(h).filter(e => !stich.has(e.b)), frei = z.filter(e => !z.some(x => x !== e && x.b !== e.b && erreicht(x.b, e.b)));
+      frei.sort((x, y) => (N[x.b].a === 'n') - (N[y.b].a === 'n') || N[x.b].i - N[y.b].i);
+      const ziele = [...new Set(frei.map(e => e.b))], andere = [...Array(K).keys()].filter(x => x !== s[h]).sort((x, y) => (x < s[h]) - (y < s[h]) || x - y);
+      ziele.forEach((b, i) => (vorschlag[b] ??= []).push({ s: i ? andere[(i - 1) % andere.length] ?? s[h] : s[h], l: ef(frei.find(e => e.b === b)) }));
+      for (const e of z) if (!ziele.includes(e.b)) (vorschlag[e.b] ??= []).push({ s: s[h], l: ef(e) });
+    }
+    return s;
   };
-  const nachbar = e => ort[e.a].r === ort[e.b].r && Math.abs(ort[e.a].c - ort[e.b].c) === 1;
-  const E = f.e.map(e => ({ ...e, quer: nachbar(e) }));
-  // beschriftete Querpfeile brauchen Platz zwischen den Knoten
-  const c = document.createElement('canvas').getContext('2d'); c.font = '600 14px Archivo, sans-serif';
-  const umbruch = (t, w) => { const o = ['']; for (const x of t.split(/(?<=[\s/])/)) { if (o.at(-1) && c.measureText(o.at(-1) + x.trimEnd()).width > w) o.push(x); else o[o.length - 1] += x; } return o.map(x => x.trim()); };
-  rows.forEach((r, i) => {
-    const q = E.filter(e => e.quer && ort[e.a].r === i);
-    r.style.setProperty('--gp', q.length ? Math.max(30, ...q.map(e => Math.max(...umbruch(e.t, 60).map(t => c.measureText(t).width)) + 22)) + 'px' : '');
-  });
-  const oben = {}, unten = {};
-  for (const e of E) if (!e.quer) { (unten[e.a] ??= []).push(e); (oben[e.b] ??= []).push(e); }
-  let padL = 0, padR = 0, m, spuren, kopf;
-  for (let runde = 0; runde < 12; runde++) {
-    box.style.paddingLeft = padL + 'px'; box.style.paddingRight = padR + 'px';
-    m = mess(); const P = m.p; let voll = false;
-    for (const k in unten) {
-      const l = unten[k], a = P[k];
-      l.sort((x, y) => P[x.b].x - P[y.b].x);
-      l.forEach((e, i) => {
-        const b = P[e.b]; e.x1 = a.l + (a.r - a.l) * (i + 1) / (l.length + 1); e.x2 = b.x;
-        if (l.length === 1 && b.x > a.l + 16 && b.x < a.r - 16) e.x1 = b.x;
-        else if (oben[e.b].length === 1 && e.x1 > b.l + 18 && e.x1 < b.r - 18) e.x2 = e.x1;
-      });
+
+  const schild = (e, extra = '') => e.t ? `<b class="sd l${ef(e)}"${extra}>${esc(e.t)}</b>` : '';
+  // steht die Beschriftung schon am Anfang des Titels, reicht sie einmal
+  const ohne = (t, l) => l && t.startsWith(l + ': ') ? t.slice(l.length + 2) : t;
+  const detail = n => n.d.length ? `<ul>${n.d.map(x => `<li>${htm(x)}</li>`).join('')}</ul>` : '';
+  const sprung = (e, wort) => `<button class="zu" data-j="${e.b}">${wort} ${esc(N[e.b].t)}</button>`;
+
+  const SEIT = 15, KOPF = 13;
+  function lege(K, seiten, sprungE) {
+    const sp = spalten(K), cw = W / K;
+    const gx = c => c * cw + KOPF + seiten[c] * SEIT, tx = c => gx(c) + 21, tw = c => (c + 1) * cw - tx(c) - (c < K - 1 ? 8 : 0);
+    if (K > 1 && Math.min(...seiten.map((_, c) => tw(c))) < 118) return null;
+    const quer = e => sp[e.a] !== sp[e.b];
+    let h = '';
+    for (const id of topo) {
+      const n = N[id], x = aus[id], st = x.filter(e => stich.has(e.b));
+      const wege = x.filter(e => !stich.has(e.b) && (e.rueck || (!quer(e) && sprungE.has(e.i))));
+      h += `<div class="ht l${lin[id]}" data-n="${id}" style="left:${tx(sp[id])}px"><b class="hn">${htm(n.t)}</b>${detail(n)}${st.map(e => `<div class="stg l${ef(e)}" data-e="${e.i}">${schild(e)}<b>${htm(ohne(N[e.b].t, e.t))}</b>${detail(N[e.b])}</div>`).join('')}${wege.map(e => `<div class="weg2" data-e="${e.i}">${schild(e)}${sprung(e, e.rueck ? 'zurück zu' : 'weiter zu')}</div>`).join('')}</div>`;
+      for (const e of x) if (!stich.has(e.b) && !e.rueck && e.t && (quer(e) || !sprungE.has(e.i))) h += schild(e, ` data-e="${e.i}" data-frei`);
     }
-    const belegt = [];
+    box.innerHTML = `<svg aria-hidden="true"></svg>${h}`;
+    const el = {}, tag = {}; box.querySelectorAll('.ht').forEach(x => { el[x.dataset.n] = x; }); box.querySelectorAll('[data-frei]').forEach(x => { tag[x.dataset.e] = x; });
+    const unten = Array(K).fill(0), Y = {}, ende = {}, yE = {}, folge = {}, letzter = Array(K).fill(null), offen = Array(K).fill(0);
+    const rest = new Set(topo), fertigY = {}, da = {};
+    let nr = 0;
+    while (rest.size) {
+      let best = null, wert = 1e9;
+      for (const id of rest) {
+        const v = ein[id].filter(e => !e.rueck); if (v.some(e => rest.has(e.a))) continue;
+        const c = sp[id], y = Math.max(unten[c], ...v.map(e => fertigY[e.a] || 0)), kette = letzter[c] && v.some(e => e.a === letzter[c]);
+        const w = y * (K > 1 ? 1 : 0) - (kette ? 60 : 0) - Math.max(0, ...v.map(e => da[e.a])) * .5 - (N[id].a === 'n' ? .3 : 0) + N[id].i * .001;
+        if (w < wert) { wert = w; best = id; }
+      }
+      const id = best, c = sp[id], v = ein[id].filter(e => !e.rueck); rest.delete(id); da[id] = nr++;
+      v.forEach(e => { if (quer(e)) offen[c]--; });
+      const direkt = letzter[c] && v.some(e => e.a === letzter[c]); if (direkt) folge[letzter[c]] = id;
+      const neben = v.some(e => quer(e) || e.a !== letzter[c]);
+      let y = Math.max(unten[c], ...v.map(e => quer(e) ? yE[e.i] + 26 : 0)) + (letzter[c] || v.length ? (neben ? 30 : 14) : 4);
+      // Breit stehen darf ein Halt, wenn rechts daneben nichts liegt und keine Linie wartet
+      const wartet = j => offen[j] || (letzter[j] && vor(letzter[j]).some(e => rest.has(e.b) && sp[e.b] === j));
+      let bis = c + 1; while (bis < K && unten[bis] <= y && !wartet(bis)) bis++;
+      const x = el[id]; x.style.width = Math.min(bis * cw - tx(c) - (bis < K ? 8 : 0), 620) + 'px'; x.style.top = y + 'px';
+      const hh = x.offsetHeight; let u = y + hh; Y[id] = y + 11; ende[id] = Y[id];
+      x.querySelectorAll('.stg,.weg2').forEach(s => { const m = y + s.offsetTop + 13; yE[s.dataset.e] = m; ende[id] = Math.max(ende[id], m); });
+      for (let j = c; j < bis; j++) unten[j] = u;
+      for (const e of vor(id)) {
+        if (stich.has(e.b) || !quer(e)) continue;
+        const z = sp[e.b], a = Math.min(c, z), b = Math.max(c, z); let q = u + 6; for (let j = a; j < b; j++) q = Math.max(q, unten[j] + 6);
+        const t = tag[e.i]; let th = 24;
+        if (t) { const l = z > c ? tx(c) + 4 : gx(c) - seiten[c] * SEIT - 12, platz = cw - 62; t.style.maxWidth = platz + 'px'; t.style.top = q + 'px'; t.style.left = (z > c ? l : l - Math.min(t.offsetWidth, platz)) + 'px'; th = t.offsetHeight; }
+        yE[e.i] = q + th / 2; u = q + th + 4; ende[id] = Math.max(ende[id], yE[e.i]); offen[z]++;
+        for (let j = a; j < b; j++) unten[j] = u; unten[c] = u;
+      }
+      for (const e of vor(id)) {
+        if (stich.has(e.b) || quer(e) || sprungE.has(e.i)) continue;
+        const t = tag[e.i]; if (t) { t.style.maxWidth = tw(c) + 'px'; t.style.left = tx(c) - 4 + 'px'; t.style.top = u + 6 + 'px'; u += t.offsetHeight + 6; unten[c] = u; }
+      }
+      fertigY[id] = u; letzter[c] = id;
+    }
+    // Pfeile in derselben Spalte, zwischen denen ein anderer Halt liegt, brauchen einen Hinweis und ein Nebengleis
+    const neu = E.filter(e => !e.rueck && !stich.has(e.b) && !quer(e) && folge[e.a] !== e.b && !sprungE.has(e.i)).map(e => e.i);
+    if (neu.length) return { neu };
+    // Gleise vergeben
+    const haupt = Array.from({ length: K }, () => []), gleis = Array.from({ length: K }, () => []);
+    for (const id of topo) haupt[sp[id]].push([Y[id], folge[id] ? Y[folge[id]] : ende[id]]);
+    const seg = [];
     for (const e of E) {
-      if (e.quer) continue;
-      const ra = ort[e.a].r, rb = ort[e.b].r; e.ka = ra; e.kb = rb - 1; e.xm = null;
-      if (rb === ra + 1) continue;
-      const von = Math.min(ra + 1, rb), bis = Math.max(rb - 1, ra);
-      const zw = f.r.slice(von, bis + 1).flat().map(n => P[n.id]);
-      let best = null, kosten = 1e9;
-      for (let x = 5; x <= m.w - 5; x += 3) {
-        if (zw.some(n => x > n.l - 7 && x < n.r + 7)) continue;
-        if (belegt.some(b => Math.abs(b.x - x) < 11 && b.von <= bis && b.bis >= von && b.b !== e.b)) continue;
-        const k = Math.abs(x - e.x1) + Math.abs(x - e.x2); if (k < kosten) { kosten = k; best = x; }
+      if (stich.has(e.b)) continue; const c = sp[e.b];
+      if (e.rueck) { if (!quer(e)) seg.push({ e, c, a: Y[e.b], b: yE[e.i], z: 'r' + e.b }); continue; }
+      if (!quer(e) && folge[e.a] === e.b) continue;
+      seg.push({ e, c, a: yE[e.i], b: Y[e.b], z: e.b });
+    }
+    seg.sort((x, y) => (x.b - x.a) - (y.b - y.a));
+    for (const s of seg) {
+      if (!s.e.rueck && quer(s.e) && !haupt[s.c].some(([a, b]) => a < s.b - 1 && b > s.a - 12)) { s.g = 0; haupt[s.c].push([s.a, s.b]); continue; }
+      let g = 0; while ((gleis[s.c][g] ??= []).some(x => x.z !== s.z && x.a < s.b + 10 && x.b > s.a - 10)) g++;
+      gleis[s.c][g].push(s); s.g = g + 1;
+    }
+    const braucht = gleis.map(g => g.length);
+    if (braucht.some((b, c) => b > seiten[c])) return { seiten: braucht.map((b, c) => Math.max(b, seiten[c])) };
+    const hoehe = Math.max(...unten) + 6;
+    return { hoehe, K, zeichnen() {
+      box.style.height = hoehe + 'px';
+      let d1 = '', d2 = '', d3 = '';
+      const pf = (d, l, kl, i) => `<path class="${kl} l${l}"${i == null ? '' : ` data-e="${i}"`} d="${d}"/>`;
+      for (const id of topo) {
+        const x = gx(sp[id]); if (ende[id] > Y[id]) d2 += pf(`M${x} ${Y[id]}V${ende[id]}`, lin[id], 'h');
+        if (folge[id]) { const e = aus[id].find(e => e.b === folge[id] && !e.rueck); d2 += pf(`M${x} ${ende[id]}V${Y[folge[id]]}`, ef(e), 'h', e.i); }
+        for (const e of aus[id]) if (stich.has(e.b)) d2 += `<path class="s l${ef(e)}" data-e="${e.i}" d="M${x} ${yE[e.i]}h12"/><path class="p l${ef(e)}" d="M${x + 14} ${yE[e.i] - 9}v18"/>`;
+          else if (e.rueck && quer(e)) d2 += `<path class="s lg" data-e="${e.i}" d="M${x} ${yE[e.i]}h15"/>`;
+        d3 += `<circle class="${N[id].a === 'q' || N[id].a === 's' ? 'q' : 'a'} l${lin[id]}" cx="${x}" cy="${Y[id]}" r="${N[id].a === 'q' || N[id].a === 's' ? 9 : 7}"/>`;
       }
-      if (best === null) { voll = true; (e.x1 + e.x2) / 2 < m.w / 2 ? padL += 13 : padR += 13; break; }
-      if (Math.abs(best - e.x1) < 4 && rb > ra) best = e.x1;
-      e.xm = best; belegt.push({ x: best, von, bis, b: e.b });
-    }
-    if (voll) continue;
-    // Spuren je Zwischenraum
-    spuren = {}; kopf = {};
-    const spur = (k, x1, x2, ziel) => {
-      if (Math.abs(x1 - x2) < 2) return -1;
-      const l = spuren[k] ??= [], a = Math.min(x1, x2) - 7, b = Math.max(x1, x2) + 7;
-      let i = l.findIndex(s => s.every(t => t.b < a || t.a > b || t.z === ziel)); if (i < 0) i = l.push([]) - 1;
-      l[i].push({ a, b, z: ziel }); return i;
-    };
-    const flach = E.filter(e => !e.quer).sort((x, y) => Math.abs((x.xm ?? x.x2) - x.x1) - Math.abs((y.xm ?? y.x2) - y.x1));
-    for (const e of flach) {
-      if (e.xm === null) { e.s1 = spur(e.ka, e.x1, e.x2, e.b); e.s2 = -1; }
-      else { e.s1 = spur(e.ka, e.x1, e.xm, e.b); e.s2 = spur(e.kb, e.xm, e.x2, e.b); }
-      const l = unten[e.a], i = l.indexOf(e), platz = (l[i + 1]?.x1 ?? m.w + 4) - e.x1 - 14;
-      e.tl = e.t ? umbruch(e.t, Math.max(48, Math.min(platz, 190))) : [];
-    }
-    // Beschriftungen, die nebeneinander nicht passen, rutschen eine Zeile tiefer
-    for (const k in unten) {
-      const da = [];
-      for (const e of unten[k]) {
-        if (!e.tl.length) continue;
-        const w = Math.max(...e.tl.map(t => c.measureText(t).width)); e.re = e.x1 + 9 + w > m.w && e.x1 - 9 - w > -4;
-        const a = e.re ? e.x1 - 7 - w : e.x1 + 7, b = a + w; e.off = 0;
-        while (da.some(d => a < d.b + 5 && b > d.a - 5 && e.off < d.u && e.off + e.tl.length > d.o)) e.off++;
-        da.push({ a, b, o: e.off, u: e.off + e.tl.length });
-        kopf[e.ka] = Math.max(kopf[e.ka] || 0, (e.off + e.tl.length) * 15 + 5);
-      }
-    }
-    break;
+      // Linien mit gleichem Ziel gehören zusammen: der helle Rand trennt nur fremde Linien
+      let heil = '', strich = '';
+      seg.sort((x, y) => (x.z > y.z) - (x.z < y.z)).forEach(({ e, c, g, z: ziel }, i) => {
+        let d; const x0 = gx(sp[e.a]), xm = gx(c), x = xm - g * SEIT, y = yE[e.i], z = Y[e.b];
+        if (e.rueck) { d = `M${x0} ${y}H${x + 9}Q${x} ${y} ${x} ${y - 9}V${z + 9}Q${x} ${z} ${x + 9} ${z}H${xm - 14}`; strich += pf(d, ef(e), 'r', e.i) + `<path class="pf l${ef(e)}" d="M${xm - 9} ${z}l-8 -6v12z"/>`; }
+        else if (quer(e)) { const r = x > x0 ? 12 : -12; d = `M${x0} ${y}H${x - r}Q${x} ${y} ${x} ${y + 12}`; } else d = `M${x0} ${y}H${x + 9}Q${x} ${y} ${x} ${y + 9}`;
+        if (!e.rueck) { d += g ? `V${z - 30}C${x} ${z - 14} ${xm} ${z - 24} ${xm} ${z - 6}V${z}` : `V${z}`;
+        strich += pf(d, ef(e), g ? 'n' : 'h', e.i); }
+        heil += `<path class="hl" d="${d}"/>`;
+        if (seg[i + 1]?.z !== ziel) { d1 += heil + strich; heil = strich = ''; }
+      });
+      const svg = box.querySelector('svg'); svg.setAttribute('viewBox', `0 0 ${W} ${hoehe}`); svg.innerHTML = d1 + d2 + d3;
+    } };
   }
-  const hoehe = k => Math.max(26, (kopf[k] || 0) + 10 + (spuren[k]?.length || 0) * 10 + 14);
-  const zurueck = E.some(e => !e.quer && e.kb === -1);
-  box.style.paddingTop = zurueck ? hoehe(-1) + 'px' : '';
-  const letzte = rows.length - 1, unter = E.some(e => !e.quer && e.ka === letzte);
-  rows.forEach((r, i) => { r.style.marginBottom = (i < letzte || unter ? hoehe(i) : 0) + 'px'; });
-  m = mess(); const P = m.p;
-  const boden = f.r.map(r => Math.max(...r.map(n => P[n.id].b)));
-  const y = (k, s) => (k < 0 ? 0 : boden[k]) + (kopf[k] || 0) + 12 + s * 10;
-  const spitze = (x, z, d) => `<polygon points="${(d === 'r' ? [x, z, x - 9, z - 5.5, x - 9, z + 5.5] : d === 'l' ? [x, z, x + 9, z - 5.5, x + 9, z + 5.5] : [x, z, x - 5.5, z - 9, x + 5.5, z - 9]).join(' ')}"/>`;
-  let linien = '', texte = '', heil = '', strich = '';
-  // Pfeile mit gleichem Ziel gehören zusammen: der helle Rand trennt nur fremde Linien
-  E.sort((x, y) => (x.b > y.b) - (x.b < y.b)).forEach((e, i) => {
-    const a = P[e.a], b = P[e.b]; let d, s;
-    if (e.quer) {
-      const re = b.x > a.x, g = E.some(z => z.quer && z.a === e.b && z.b === e.a), h = Math.min(Math.max(a.y, b.t + 14), b.b - 14) + (g ? (re ? -9 : 9) : 0);
-      const x1 = re ? a.r : a.l, x2 = re ? b.l : b.r; d = `M${x1} ${h}H${x2 + (re ? -7 : 7)}`; s = spitze(x2, h, re ? 'r' : 'l');
-      const l = umbruch(e.t, 60); if (e.t) l.forEach((t, i) => { texte += `<text x="${(x1 + x2) / 2 - (re ? 4 : -4)}" y="${h - 8 - (l.length - 1 - i) * 15}" text-anchor="middle">${esc(t)}</text>`; });
-    } else {
-      d = `M${e.x1} ${a.b}`;
-      if (e.s1 >= 0) d += `V${y(e.ka, e.s1)}H${e.xm ?? e.x2}`;
-      if (e.xm !== null && e.s2 >= 0) d += `V${y(e.kb, e.s2)}H${e.x2}`;
-      d += `V${b.t - 7}`; s = spitze(e.x2, b.t);
-      e.tl.forEach((t, i) => { texte += `<text x="${e.x1 + (e.re ? -7 : 7)}" y="${a.b + 15 + (e.off + i) * 15}"${e.re ? ' text-anchor="end"' : ''}>${esc(t)}</text>`; });
+  const rechne = K => {
+    let seiten = Array(K).fill(0); const sprungE = new Set();
+    for (let i = 0; i < 40; i++) {
+      const p = lege(K, seiten, sprungE); if (!p) return null;
+      if (p.neu) p.neu.forEach(x => sprungE.add(x)); else if (p.seiten) seiten = p.seiten; else return p;
     }
-    heil += `<path class="h" d="${d}"/>`; strich += `<path d="${d}"/>${s}`;
-    if (E[i + 1]?.b !== e.b) { linien += heil + strich; heil = strich = ''; }
-  });
-  svg.innerHTML = linien + texte;
+    return null;
+  };
+  let wahl = 1, kosten = 1e9;
+  for (let K = 1; K <= (W >= 860 ? 3 : 2); K++) { const p = rechne(K), k = p ? p.hoehe * (K > 1 ? .8 : 1) : 1e9; if (k < kosten) { kosten = k; wahl = K; } }
+  const p = rechne(wahl); if (p) p.zeichnen(); box.dataset.k = wahl;
 }
