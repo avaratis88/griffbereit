@@ -46,12 +46,13 @@ body:not(.innen) #heim svg{display:none}
 .mk{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-4px -10px 0 auto;padding:0;border:0;background:none;color:inherit}
 
 /* Übersicht: Kapitel als Linien, Themen als Halte */
-.wahl{display:flex;flex-wrap:wrap;gap:6px 26px;padding-top:12px}.wahl a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.reg+.reg{margin-top:0}.alle{--k:#ffd400;color:inherit;text-decoration:none}.alle:hover b{text-decoration:underline}
+.alle svg{width:27px;height:27px;fill:none;stroke:#0d1b2a;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .gm{font-size:21px;margin:10px 0 4px}
 .reg{list-style:none;margin:6px 0 0;padding:0}
-.reg summary{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:54px;cursor:pointer;list-style:none}
+.reg summary,.alle{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:54px;cursor:pointer;list-style:none}
 .reg summary::-webkit-details-marker{display:none}
-.reg summary:before{content:'';position:absolute;right:100%;margin-right:-4px;width:50vw;height:10px;background:var(--k)}
+.reg summary:before,.alle:before{content:'';position:absolute;right:100%;margin-right:-4px;width:50vw;height:10px;background:var(--k)}
 .reg i,.kopf>i{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:6px;background:var(--k);color:var(--sdt);font:800 21px/1 Sofia,sans-serif;padding-top:1px}
 .reg b{font-size:21px;font-weight:700;line-height:1.15}.reg small{color:var(--mut);font-size:17px;font-variant-numeric:tabular-nums}
 .reg details[open]{padding-bottom:16px}
@@ -178,6 +179,7 @@ body:not(.innen) #suche{order:5;flex:1 0 100%;padding-bottom:10px}body:not(.inne
 {
 // Neue Version immer oben eintragen und CACHE in sw.js erhöhen
 const UPDATES=[
+ ['2.3','28.12.2026','„Alle Fließschemata“ auf der Startseite im Stil der Kapitel.'],
  ['2.2','28.12.2026','Rechner mit festen Gewichtsstufen, wenn die Fachinformation sie vorgibt.'],
  ['2.1','28.12.2026','Rechner: Dosis nach Gewicht, Perfusor in beide Richtungen, Säure-Basen, Natrium, Scores. Werte lassen sich im Fließschema eintragen, der passende Zweig wird markiert.'],
  ['2.0','28.12.2026','Neue Gestaltung als Liniennetz. Fließschemata sind jetzt Linienpläne, die ohne seitliches Schieben aufs Handy passen.'],
@@ -229,7 +231,7 @@ const schritt=(f,i)=>{const w=WEG[i]??=[[f.r[0][0].id,'']],n=knoten(f,w.at(-1)[0
 const lf=k=>` class="k${D.k.indexOf(k)%15}"`;
 function heim(){
  const g=GEM.map(id=>D.th.find(t=>t.id===id)).filter(Boolean),auf=lies('griff-offen',[]);
- $('out').innerHTML=`<div class="wahl"><a href="#schemata">Alle ${D.th.reduce((n,t)=>n+t.f.length,0)} Fließschemata</a></div>${g.length?`<h2 class="gm">Gemerkt</h2><ul class="tl">${g.map(t=>zeile(t)).join('')}</ul>`:''}
+ $('out').innerHTML=`<ul class="reg"><li><a class="alle" href="#schemata"><i aria-hidden="true">${$('sch').innerHTML}</i><b>Alle Fließschemata</b><small>${D.th.reduce((n,t)=>n+t.f.length,0)}</small></a></li></ul>${g.length?`<h2 class="gm">Gemerkt</h2><ul class="tl">${g.map(t=>zeile(t)).join('')}</ul>`:''}
  <h1 class="meta" style="position:absolute;clip-path:inset(50%)">Kapitel</h1><ul class="reg">${D.k.map(k=>`<li${lf(k)}><details data-k="${k.n}"${auf.includes(k.n)?' open':''}><summary><i>${k.n}</i><b>${esc(k.t)}</b><small>${k.th.length}</small></summary><ul class="tl">${k.th.map(t=>zeile(t)).join('')}</ul></details></li>`).join('')}</ul>`;
  document.querySelectorAll('.reg details').forEach(d=>d.ontoggle=()=>schreib('griff-offen',JSON.stringify([...document.querySelectorAll('.reg details[open]')].map(x=>x.dataset.k))))}
 function thema(t){
