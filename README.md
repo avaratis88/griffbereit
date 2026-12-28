@@ -24,6 +24,7 @@ Das Repo enthält **keine Inhalte**. Sie kommen als `griffbereit-inhalte.txt` ü
 Rechnerdaten stehen als `%%`-Zeilen vor `%% ende`, Felder getrennt durch ` | `:
 
     %% dosis 6.5, 6.6 | Name | 30–60 mg/kg | max 4500 mg | konz 100 mg/ml; 5 mg/50 ml (Hinweis) | gewicht ideal | info … | quelle …
+    %% dosis 6.5 | Name | stufen <60 kg 15 mg; <70 kg 17,5 mg; sonst 20 mg | …     feste Gewichtsstufen, je Stufe auch mg/kg möglich
     %% lauf 4.6 | Name | 0,05–1 µg/kg/min | max 15 IE/h | konz 5 mg/50 ml | info … | quelle …
     %% rechner 7.2 | saeure-basen | gcs       Formelrechner oder Score am Thema, ids in rechnen.js
     %% wert 7.3 | Schematitel | knoten | K: K+ [mmol/l] 1–12 | K<6 -> ziel Hinweis | sonst -> - Text ohne Ziel

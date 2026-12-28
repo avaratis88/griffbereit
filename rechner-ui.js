@@ -26,12 +26,14 @@ const Rechner = (() => {
   const menge = (a, b, e) => e === 'µg' && a >= 1000 ? R.bereich(a / 1000, b / 1000) + ' mg' : R.bereich(a, b) + ' ' + e;
   const dText = d => `${R.bereich(d.a, d.b)} ${d.e}${d.kg ? '/kg' : ''}${d.zeit ? '/' + d.zeit : ''}`;
 
+  const stufeText = (l, j) => j === 0 ? `&lt;${R.fmt(l[0].unter)} kg` : l[j].unter === Infinity ? `ab ${R.fmt(l[j - 1].unter)} kg` : `${R.fmt(l[j - 1].unter)} bis &lt;${R.fmt(l[j].unter)} kg`;
+
   // Einmaldosis nach Gewicht
   const dosisZeile = (x, i) => `<li class="rd"><h3>${esc(x.t)}</h3>${aus(() => {
-    const g = x.ideal ? ideal() : kg(); if (isNaN(g)) return fehlt(`${dText(x.d)}: ${x.ideal ? 'Größe und Geschlecht' : 'Gewicht'} eingeben`);
-    const c = x.konz.length ? konz('d' + i, x.konz) : null, r = R.dosis(x.d, g, x.max, c);
+    const g = x.ideal ? ideal() : kg(); if (isNaN(g)) return fehlt(`${x.stufen ? 'Feste Gewichtsstufen, ' + x.stufen.map((s, j) => `${stufeText(x.stufen, j)} ${dText(s.d)}`).join(', ') : dText(x.d)}: ${x.ideal ? 'Größe und Geschlecht' : 'Gewicht'} eingeben`);
+    const c = x.konz.length ? konz('d' + i, x.konz) : null, j = x.stufen ? R.stufe(x.stufen, g) : -1, d = j < 0 ? x.d : x.stufen[j].d, r = R.dosis(d, g, x.max, c);
     return erg(menge(r.von, r.bis, x.d.e), r.ml ? `= ${R.bereich(...r.ml)} ml` : '')
-      + weg(`${dText(x.d)} × ${R.fmt(g)} kg ${x.ideal ? 'Idealgewicht' : 'Gesamtgewicht'}${r.ml ? `, ${konzText(c)}` : ''}. ${x.max ? `Höchstdosis ${menge(x.max, x.max, x.d.e)}` : 'Keine Höchstdosis hinterlegt'}`)
+      + weg(`${j < 0 ? '' : `Feste Stufe ${stufeText(x.stufen, j)}: `}${dText(d)}${d.kg ? ` × ${R.fmt(g)} kg ${x.ideal ? 'Idealgewicht' : 'Gesamtgewicht'}` : ''}${r.ml ? `, ${konzText(c)}` : ''}. ${x.max ? `Höchstdosis ${menge(x.max, x.max, x.d.e)}` : x.stufen && !x.stufen.at(-1).d.kg ? `Höchste Stufe ${dText(x.stufen.at(-1).d)}` : 'Keine Höchstdosis hinterlegt'}`)
       + (r.begrenzt ? warn('Auf die Höchstdosis begrenzt') : ''); })}${konzWahl('d' + i, x.konz)}<p class="rq">${x.info ? txt(x.info) + '. ' : ''}Quelle: ${txt(x.quelle)}</p></li>`;
 
   // Laufrate, Eingabe von beiden Seiten. Führend ist das zuletzt bearbeitete Feld, auch wenn sich das Gewicht ändert.

@@ -16,6 +16,12 @@ const Rechnen = (() => {
     const a = zahl(m[1]), b = m[2] ? zahl(m[2]) : a; if (!(a > 0) || !(b >= a)) return null;
     return { a, b, e: m[3], kg: !!m[4], zeit: m[5] || '' };
   }
+  // Feste Gewichtsstufen: „<60 kg 15 mg; <70 kg 17,5 mg; sonst 20 mg“, eine Stufe darf auch „0,75 mg/kg“ sein. Untere Grenze gehört zur Stufe.
+  function stufenLesen(s) {
+    const l = s.split(/;\s*/).map(x => { const m = /^(?:<([\d,]+) kg|(sonst)) (.+)$/.exec(x), d = m && dosisLesen(m[3]); return d && !d.zeit && d.a === d.b ? { unter: m[2] ? Infinity : zahl(m[1]), d } : null; });
+    return l.length > 1 && l.every((x, i) => x && x.d.e === l[0].d.e && (i === l.length - 1) === (x.unter === Infinity) && (!i || x.unter > l[i - 1].unter)) ? l : null;
+  }
+  const stufe = (l, kg) => l.findIndex(x => kg < x.unter);
   // „100 mg/ml“, „5 mg/50 ml (Hinweis)“
   function konzLesen(s) {
     const m = /^([\d,]+) (g|mg|µg|IE|mmol)\/(?:([\d,]+) )?ml(?: \((.+)\))?$/.exec(s.trim()); if (!m) return null;
@@ -25,7 +31,7 @@ const Rechnen = (() => {
 
   // Einmaldosis. d: {a,b,e}, max in der Einheit der Dosis
   function dosis(d, kg, max, konz) {
-    const roh = [d.a * kg, d.b * kg], r = roh.map(x => max ? Math.min(x, max) : x), k = konz && konz.n * faktor(konz.e, d.e) / konz.ml;
+    const f = d.kg ? kg : 1, roh = [d.a * f, d.b * f], r = roh.map(x => max ? Math.min(x, max) : x), k = konz && konz.n * faktor(konz.e, d.e) / konz.ml;
     return { von: r[0], bis: r[1], begrenzt: !!max && roh[1] > max, ml: d.e === 'ml' ? null : k > 0 ? r.map(x => x / k) : null };
   }
   // Laufrate in beide Richtungen
@@ -56,9 +62,10 @@ const Rechnen = (() => {
       const p = z.t.split(' | ').map(x => x.trim()), ids = p[0].split(/,\s*/), themen = ids.map(id => D.th.find(t => t.id === id));
       if (themen.includes(undefined)) throw Error('Thema ' + ids[themen.indexOf(undefined)] + ' fehlt');
       if (z.art === 'dosis' || z.art === 'lauf') {
-        const x = { ids, t: p[1], d: dosisLesen(p[2] || ''), konz: [], max: 0, maxAbs: 0, ideal: false, info: '', quelle: '' };
+        const st = z.art === 'dosis' && /^stufen (.+)$/.exec(p[2] || ''), stufen = st ? stufenLesen(st[1]) : null;
+        const x = { ids, t: p[1], stufen, d: st ? stufen && stufen[0].d : dosisLesen(p[2] || ''), konz: [], max: 0, maxAbs: 0, ideal: false, info: '', quelle: '' };
         if (!x.t || !x.d) throw Error('Dosis nicht lesbar');
-        if (z.art === 'dosis' ? !x.d.kg || x.d.zeit : !x.d.zeit) throw Error('Dosiseinheit passt nicht zu ' + z.art);
+        if (z.art === 'dosis' ? !stufen && !x.d.kg || x.d.zeit : !x.d.zeit) throw Error('Dosiseinheit passt nicht zu ' + z.art);
         for (const f of p.slice(3)) { const [, k, v] = /^(\S+) (.+)$/.exec(f) || [];
           if (k === 'max') { const m = dosisLesen(v), f = m && faktor(m.e, x.d.e); if (!f || (m.kg && z.art === 'dosis') || m.zeit !== x.d.zeit) throw Error('max nicht lesbar'); x[m.kg || !x.d.kg || z.art === 'dosis' ? 'max' : 'maxAbs'] = m.a * f; }
           else if (k === 'konz') x.konz = v.split(/;\s*/).map(s => { const c = konzLesen(s); if (!c || !(faktor(c.e, x.d.e) > 0)) throw Error('Konzentration „' + s + '“'); return c; });
@@ -141,6 +148,6 @@ const Rechnen = (() => {
     S.z.forEach(([, o], i) => { if (Array.isArray(o)) wahl?.[i] == null ? offen++ : s += o[wahl[i]][1]; else if (wahl?.[i]) s += o; });
     return { summe: s, offen, fertig: !!wahl && !offen, text: !!wahl && !offen ? S.aus(s) : '' };
   }
-  return { zahl, fmt, bereich, inGrenzen, GRENZEN, dosisLesen, konzLesen, faktor, dosis, zuMlh, zuDosis, ausdruck, zweig, daten, FORMELN, idealgewicht, anionenluecke, winters, natriumKorr, MMOL_GLUKOSE, natriumDefizit, SCORES, score };
+  return { zahl, fmt, bereich, inGrenzen, GRENZEN, dosisLesen, stufenLesen, stufe, konzLesen, faktor, dosis, zuMlh, zuDosis, ausdruck, zweig, daten, FORMELN, idealgewicht, anionenluecke, winters, natriumKorr, MMOL_GLUKOSE, natriumDefizit, SCORES, score };
 })();
 if (typeof module !== 'undefined') module.exports = Rechnen;
