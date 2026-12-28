@@ -148,11 +148,13 @@ body:not(.innen) #suche{order:5;flex:1 0 100%;padding-bottom:10px}body:not(.inne
 .tb th,.tb td{padding-right:10px}.um{width:100%}.um button{flex:1}
 .sek{padding-left:40px}.fk{padding-left:0}.fk h2{padding-left:40px}}
 @media(prefers-reduced-motion:reduce){.hier{animation:none;background:var(--mark)}}
-</style></head><body>
+</style><link rel="stylesheet" href="rechner.css"></head><body>
 <div id="bar"><div class="w"><a id="heim" href="#" aria-label="Zur Übersicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg><span>Griffbereit</span></a>
 <div id="suche"><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Alle Themen durchsuchen" placeholder="Suchen"><button id="x" aria-label="Suche leeren" hidden>×</button></div>
 <a id="sch" class="ic" href="#schemata" aria-label="Alle Fließschemata" title="Fließschemata"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M6 9c0 5 12 2 12 7v3"/><circle cx="6" cy="4.5" r="1.8"/><circle cx="6" cy="19.5" r="1.8"/><circle cx="18" cy="19.5" r="1.8"/></svg></a>
-<a id="gem" class="ic" href="#gemerkt" aria-label="Gemerkte Themen" title="Gemerkt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z"/></svg></a></div></div>
+<a id="rch" class="ic" href="#rechner" aria-label="Rechner und Scores" title="Rechner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg></a>
+<a id="gem" class="ic" href="#gemerkt" aria-label="Gemerkte Themen" title="Gemerkt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z"/></svg></a></div>
+<div id="pat" hidden><div class="w"></div></div></div>
 <main class="w"><div id="out"></div>
 <section id="imp" hidden><h2>Inhalte einfügen</h2><p>Die Datei <b>griffbereit-inhalte.txt</b> auswählen. Die Inhalte bleiben nur auf diesem Gerät gespeichert. Neue Inhalte ersetzen die alten.</p>
 <p><button type="button" id="pick" class="btn">Datei auswählen</button> <button type="button" id="clip" class="btn">Aus Zwischenablage einfügen</button></p>
@@ -170,10 +172,13 @@ body:not(.innen) #suche{order:5;flex:1 0 100%;padding-bottom:10px}body:not(.inne
 <p>Die .txt erst danach in der App vom Homebildschirm einfügen: Auf dem iPhone haben Browser und Homebildschirm-App getrennten Speicher.</p></details></footer>
 <script src="format.js"></script>
 <script src="schema.js"></script>
+<script src="rechnen.js"></script>
+<script src="rechner-ui.js"></script>
 <script>
 {
 // Neue Version immer oben eintragen und CACHE in sw.js erhöhen
 const UPDATES=[
+ ['2.1','28.12.2026','Rechner: Dosis nach Gewicht, Perfusor in beide Richtungen, Säure-Basen, Natrium, Scores. Werte lassen sich im Fließschema eintragen, der passende Zweig wird markiert.'],
  ['2.0','28.12.2026','Neue Gestaltung als Liniennetz. Fließschemata sind jetzt Linienpläne, die ohne seitliches Schieben aufs Handy passen.'],
  ['1.1','28.12.2026','Themen und Abschnitte zeigen ihre Quelle: Leitlinie mit Jahr oder Buchseite. Verweise auf Themen ohne Buchseite.'],
  ['1.0','28.12.2026','Erste Version: Kapitel, Suche, Fließschemata mit Schritt-für-Schritt-Ansicht, gemerkte Themen.']];
@@ -213,11 +218,11 @@ const nd=n=>`<div class="nd ${n.a}" data-n="${n.id}"><b>${txt(n.t)}</b>${n.d.len
 let T=null,WEG={},st={};
 const fluss=(f,i)=>`<section class="sek pl" id="a${i}"><div class="fk"><h2>${esc(f.t)}${buch(f)}</h2><div class="um" role="group" aria-label="Ansicht"><button data-mod="schema" aria-pressed="${MOD==='schema'}">Linienplan</button><button data-mod="schritt" aria-pressed="${MOD!=='schema'}">Schritt für Schritt</button></div></div>
  ${f.h?`<p class="meta" style="margin:4px 0 0">${esc(f.h)}</p>`:''}
- ${MOD==='schema'?`<div class="fc" data-i="${i}"></div>`:`<div class="sf" data-f="${i}">${schritt(f,i)}</div>`}</section>`;
+ ${MOD==='schema'?`${Rechner.werte(f,i)}<div class="fc" data-i="${i}"></div>`:`<div class="sf" data-f="${i}">${schritt(f,i)}</div>`}</section>`;
 const knoten=(f,id)=>f.r.flat().find(n=>n.id===id);
 const schritt=(f,i)=>{const w=WEG[i]??=[[f.r[0][0].id,'']],n=knoten(f,w.at(-1)[0]),aus=f.e.filter(e=>e.a===n.id);
- return`${w.length>1?`<ol class="weg">${w.slice(0,-1).map(([id],j)=>`<li><button data-z="${j}" aria-label="Zurück zu: ${esc(knoten(f,id).t)}"><span>${esc(knoten(f,id).t)}</span><b>${esc(w[j+1][1])}</b></button></li>`).join('')}</ol>`:''}${nd(n)}
- <div class="ant">${aus.map(e=>{const z=esc(knoten(f,e.b).t);return`<button data-v="${f.e.indexOf(e)}">${e.t||aus.length===1?`<b>${esc(e.t||'Weiter')}</b><span>${z}</span>`:`<b>${z}</b>`}</button>`}).join('')}${n.a==='q'&&aus.length===1&&aus[0].t?'<p class="meta" style="margin:0">Sonst endet das Schema hier.</p>':''}${!aus.length?'<p class="meta" style="margin:0">Ende des Schemas.</p>':''}${w.length>1?'<button class="neu" data-z="0">Von vorn beginnen</button>':''}</div>`};
+ return`${w.length>1?`<ol class="weg">${w.slice(0,-1).map(([id],j)=>`<li><button data-z="${j}" aria-label="Zurück zu: ${esc(knoten(f,id).t)}"><span>${esc(knoten(f,id).t)}</span><b>${esc(w[j+1][1])}</b></button></li>`).join('')}</ol>`:''}${nd(n)}${Rechner.werte(f,i,n.id)}
+ <div class="ant">${aus.map(e=>{const z=esc(knoten(f,e.b).t);return`<button data-v="${f.e.indexOf(e)}" data-b="${e.b}">${e.t||aus.length===1?`<b>${esc(e.t||'Weiter')}</b><span>${z}</span>`:`<b>${z}</b>`}</button>`}).join('')}${n.a==='q'&&aus.length===1&&aus[0].t?'<p class="meta" style="margin:0">Sonst endet das Schema hier.</p>':''}${!aus.length?'<p class="meta" style="margin:0">Ende des Schemas.</p>':''}${w.length>1?'<button class="neu" data-z="0">Von vorn beginnen</button>':''}</div>`};
 
 // Linienfarbe je Kapitel
 const lf=k=>` class="k${D.k.indexOf(k)%15}"`;
@@ -228,10 +233,10 @@ function heim(){
  document.querySelectorAll('.reg details').forEach(d=>d.ontoggle=()=>schreib('griff-offen',JSON.stringify([...document.querySelectorAll('.reg details[open]')].map(x=>x.dataset.k))))}
 function thema(t){
  const i=D.th.indexOf(t),v=D.th[i-1],n=D.th[i+1],ab=t.a.map((x,j)=>[x,j]).filter(([x])=>x.t);
- document.title=t.t+' – Griffbereit';
+ document.title=t.t+' – Griffbereit';Rechner.beginn();const rj=t.a.findIndex(x=>!x.r),rz=Rechner.block(t);
  $('out').innerHTML=`<div class="seite th k${D.k.indexOf(t.k)%15}"><div class="kopf"><i aria-hidden="true">${esc(t.k.n)}</i><div><h1>${esc(t.t)}</h1><p>${esc(t.k.t)}. Quelle: ${qu(t)}</p></div>${mk(t)}</div>
- ${ab.length>2?`<nav class="spr" aria-label="Abschnitte">${ab.map(([x,j])=>`<button data-s="${j}">${esc(x.t)}</button>`).join('')}</nav>`:''}
- ${t.a.map((x,j)=>x.r?fluss(x,j):`<section class="sek" id="a${j}"${x.t?'':' style="padding-top:16px"'}>${x.t?`<h2>${esc(x.t)}${x.q||String(x.s)!==String(t.s)?buch(x):''}</h2>`:''}${inhalt(x.i)}</section>`).join('')}
+ ${ab.length>2||rz?`<nav class="spr" aria-label="Abschnitte">${rz?'<button data-s="rz">Rechner</button>':''}${ab.map(([x,j])=>`<button data-s="${j}">${esc(x.t)}</button>`).join('')}</nav>`:''}
+ ${t.a.map((x,j)=>x.r?fluss(x,j):`${j===rj?rz:''}<section class="sek" id="a${j}"${x.t?'':' style="padding-top:16px"'}>${x.t?`<h2>${esc(x.t)}${x.q||String(x.s)!==String(t.s)?buch(x):''}</h2>`:''}${inhalt(x.i)}</section>`).join('')}${rj<0?rz:''}
  <nav class="nb" aria-label="Benachbarte Themen">${v?`<a href="#t${v.id}"><small>Zurück</small>${esc(v.t)}</a>`:''}${n?`<a href="#t${n.id}"><small>Weiter</small>${esc(n.t)}</a>`:''}</nav></div>`;
  pfeile()}
 function treffer(q){
@@ -242,7 +247,7 @@ function treffer(q){
   const z=x.z.map(y=>({y,n:gs.filter(g=>g.some(w=>hat(y.f,w))).length+(y.h&&gs.some(g=>g.some(w=>hat(y.f,w)))?1.5:0)})).filter(y=>y.n).sort((a,b)=>b.n-a.n);
   r.push({x,p:(ganz?100:tag?60:0)+(hat(x.ft,fold(q))?20:0)+(z[0]?.y.h?25:0)+(z[0]?.n||0)*6+Math.min(z.length,8),z})}
  r.sort((a,b)=>b.p-a.p);
- $('out').innerHTML=`<div class="seite"><p class="meta" role="status" style="margin:0 0 8px">${r.length?`${r.length} ${r.length===1?'Thema':'Themen'}`:`Nichts gefunden für „${esc(q)}“. Kürzer suchen oder einen anderen Begriff versuchen.`}</p><ul class="tl">${r.slice(0,60).map(({x,z})=>`<li><a href="#t${x.t.id}${z[0]?'/'+z[0].y.j:''}"><span>${x.t.id}</span><span class="tt"><b>${mark(x.t.t,gs)}</b>${z.slice(0,3).map(({y})=>`<p>${y.h?`<em>${mark(y.h,gs)}</em>`:(x.t.a[y.j].t&&x.t.a[y.j].t!==z[0].y.h?`<em>${esc(x.t.a[y.j].t)}:</em> `:'')+aus(y.t,gs)}</p>`).join('')}</span><span>${sn(x.t.s,x.t)}</span></a></li>`).join('')}</ul></div>`}
+ $('out').innerHTML=`<div class="seite"><p class="meta" role="status" style="margin:0 0 8px">${r.length?`${r.length} ${r.length===1?'Thema':'Themen'}`:`Nichts gefunden für „${esc(q)}“. Kürzer suchen oder einen anderen Begriff versuchen.`}</p><ul class="tl">${Rechner.suche(x=>{const f=fold(x);return gs.every(g=>g.some(w=>hat(f,w)))}).map(x=>`<li><a href="#rechner/${x.id}"><span></span><b>${esc(x.t)}</b><span>Rechner</span></a></li>`).join('')}${r.slice(0,60).map(({x,z})=>`<li><a href="#t${x.t.id}${z[0]?'/'+z[0].y.j:''}"><span>${x.t.id}</span><span class="tt"><b>${mark(x.t.t,gs)}</b>${z.slice(0,3).map(({y})=>`<p>${y.h?`<em>${mark(y.h,gs)}</em>`:(x.t.a[y.j].t&&x.t.a[y.j].t!==z[0].y.h?`<em>${esc(x.t.a[y.j].t)}:</em> `:'')+aus(y.t,gs)}</p>`).join('')}</span><span>${sn(x.t.s,x.t)}</span></a></li>`).join('')}</ul></div>`}
 const aus=(s,gs)=>{if(s.length<150)return mark(s,gs);const f=fold(s);let i=1e9;for(const g of gs)for(const w of g){const k=f.indexOf(w);if(k>=0&&k<i)i=k}i=Math.max(0,i-50);if(i)i=s.indexOf(' ',i)+1;return(i?'… ':'')+mark(s.slice(i,i+150),gs)+' …'};
 const liste=(t,h)=>$('out').innerHTML=`<div class="seite"><h1>${t}</h1>${h}</div>`;
 const pfeile=()=>{document.querySelectorAll('.fc').forEach(b=>zeichne(b,T.a[+b.dataset.i],txt,esc));if(typeof Rechner!=='undefined')Rechner.nach()};
@@ -253,18 +258,19 @@ const POS=new Map;let ORT=null,ORTY=0,KLICK=false;
 addEventListener('scroll',()=>{ORTY=scrollY},{passive:true});try{history.scrollRestoration='manual'}catch{}
 function route(zurueck){
  if(!D)return;const h=decodeURIComponent(location.hash.slice(1));if(ORT!==null&&ORT!==h)POS.set(ORT,ORTY);ORT=h;
- const m=/^t([\d.]+[a-z]?)(?:\/(\d+))?$/.exec(h),t=m&&D.th.find(t=>t.id===m[1]),q=h[0]==='?'?h.slice(1).trim():'';
+ const m=/^t([\d.]+[a-z]?)(?:\/(\d+|rz))?$/.exec(h),t=m&&D.th.find(t=>t.id===m[1]),q=h[0]==='?'?h.slice(1).trim():'';
  st={q};if($('q').value.trim()!==q)$('q').value=q;$('x').hidden=!$('q').value;document.title='Griffbereit';
  if(T!==t)WEG={};T=t||null;
- for(const[i,a]of[['sch','schemata'],['gem','gemerkt']])h===a?$(i).setAttribute('aria-current','page'):$(i).removeAttribute('aria-current');
+ for(const[i,a]of[['sch','schemata'],['rch','rechner'],['gem','gemerkt']])h.split('/')[0]===a?$(i).setAttribute('aria-current','page'):$(i).removeAttribute('aria-current');
  $('gem').classList.toggle('an',GEM.length>0);
  document.body.classList.toggle('innen',!!t);
  if(t)thema(t);else if(q)treffer(q);
+ else if(h.split('/')[0]==='rechner'){Rechner.beginn();$('out').innerHTML=Rechner.seite(h.split('/')[1]);Rechner.nach()}
  else if(h==='schemata')liste('Fließschemata',D.k.map(k=>{const f=k.th.flatMap(t=>t.f.map(f=>[t,f]));return f.length?`<h2>${esc(k.t)}</h2><ul class="tl">${f.map(([t,f])=>`<li><a href="#t${t.id}/${t.a.indexOf(f)}"><span>${t.id}</span><b>${esc(f.t)}</b><span>${sn(f.s||!f.q&&t.s,f.q?f:t)}</span></a></li>`).join('')}</ul>`:''}).join(''));
  else if(h==='gemerkt'){const g=GEM.map(id=>D.th.find(t=>t.id===id)).filter(Boolean);liste('Gemerkte Themen',g.length?`<ul class="tl">${g.map(t=>zeile(t)).join('')}</ul>`:'<p class="meta">Noch nichts gemerkt. Auf einer Themenseite oben rechts das Lesezeichen antippen.</p>')}
  else if(/^s\d+$/.test(h)&&SEI[h.slice(1)])liste('Buchseite '+h.slice(1),`<ul class="tl">${SEI[h.slice(1)].map(t=>zeile(t)).join('')}</ul>`);
  else heim();
- if(zurueck&&POS.has(h))scrollTo(0,POS.get(h));else if(t&&+m[2])$('a'+m[2])?.scrollIntoView();else scrollTo(0,0);
+ if(zurueck&&POS.has(h))scrollTo(0,POS.get(h));else if(t&&m[2]&&m[2]!=='0')$(m[2]==='rz'?'rz':'a'+m[2])?.scrollIntoView();else if(h.startsWith('rechner/'))$('rz-'+h.slice(8))?.scrollIntoView();else scrollTo(0,0);
  ORTY=scrollY}
 addEventListener('hashchange',()=>{const z=!KLICK;KLICK=false;route(z)});
 addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;if(D&&!$('imp').hidden)panel(false);const h=a.getAttribute('href').slice(1);if(decodeURIComponent(location.hash.slice(1))===h){e.preventDefault();route()}else KLICK=true});
@@ -277,17 +283,17 @@ $('q').oninput=()=>{const q=$('q').value.trim();
 $('q').onkeydown=e=>{if(e.key==='Enter')$('q').blur()};
 $('x').onclick=()=>{$('q').value='';$('q').oninput();$('q').focus()};
 $('out').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if('s'in d)$('a'+d.s).scrollIntoView();
+ if('i'in d||'auf'in d||'null'in d||'weg'in d)return;if('s'in d)$(d.s==='rz'?'rz':'a'+d.s).scrollIntoView();
  else if(d.j){const z=b.closest('.fc').querySelector(`[data-n="${d.j}"]`);z.tabIndex=-1;z.focus({preventScroll:true});z.scrollIntoView({block:'center'});z.classList.remove('hier');void z.offsetWidth;z.classList.add('hier')}
  else if(d.m){const an=!GEM.includes(d.m);GEM=GEM.filter(x=>x!==d.m);if(an)GEM.push(d.m);schreib('griff-gemerkt',JSON.stringify(GEM));b.setAttribute('aria-pressed',an);$('gem').classList.toggle('an',GEM.length>0)}
  else if(d.mod){const id=b.closest('.sek').id,y=$(id).getBoundingClientRect().top;MOD=d.mod;schreib('griff-modus',JSON.stringify(MOD));thema(T);scrollBy(0,$(id).getBoundingClientRect().top-y);$(id).querySelector(`[data-mod=${MOD}]`).focus({preventScroll:true})}
  else if('v'in d||'z'in d){const s=b.closest('.sf'),i=+s.dataset.f,f=T.a[i];if('v'in d){const k=f.e[+d.v];WEG[i].push([k.b,k.t])}else WEG[i]=WEG[i].slice(0,+d.z+1);
-  s.innerHTML=schritt(f,i);const n=s.querySelector('.nd');n.tabIndex=-1;n.focus({preventScroll:true});const r=n.getBoundingClientRect(),u=s.querySelector('.ant').getBoundingClientRect().bottom;if(r.top<90||u>innerHeight)scrollBy({top:r.top-Math.max(76,Math.min(180,innerHeight-(u-r.top)-16))})}};
+  s.innerHTML=schritt(f,i);Rechner.nach();const n=s.querySelector('.nd');n.tabIndex=-1;n.focus({preventScroll:true});const r=n.getBoundingClientRect(),u=s.querySelector('.ant').getBoundingClientRect().bottom;const o=$('bar').offsetHeight+16;if(r.top<o||u>innerHeight)scrollBy({top:r.top-Math.max(o,Math.min(180,innerHeight-(u-r.top)-16))})}};
 
 // Inhalte kommen aus der eingefügten .txt und bleiben auf dem Gerät. Format siehe README.
 const KEY='griff-inhalte';
-const panel=o=>{$('imp').hidden=!o;$('cancel').hidden=!D;$('out').hidden=$('suche').hidden=$('sch').hidden=$('gem').hidden=$('impbar').hidden=o;$('impmsg').textContent='';if(!D)$('help').open=true};
-function use(d){D=d;SEI={};
+const panel=o=>{$('imp').hidden=!o;$('cancel').hidden=!D;$('out').hidden=$('suche').hidden=$('sch').hidden=$('gem').hidden=$('rch').hidden=$('impbar').hidden=o;$('impmsg').textContent='';if(!D)$('help').open=true};
+function use(d){D=d;SEI={};Rechner.inhalte(d);
  for(const t of D.th)for(let i=t.von;i<=t.bis;i++)(SEI[i]??=[]).push(t);
  SYN=D.syn.map(g=>g.map(fold));
  IDX=D.th.map(t=>{const z=[];t.a.forEach((a,j)=>{if(a.t)z.push({j,h:a.t,f:fold(a.t)});
@@ -302,6 +308,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(f)load(await f.text())
 $('clip').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{}if(t)load(t);else $('impmsg').textContent='Zwischenablage nicht lesbar. Bitte den Text ins Feld einfügen oder die Datei auswählen.'};
 $('impopen').onclick=()=>{panel(true);scrollTo(0,0)};$('cancel').onclick=()=>panel(false);
 $('upd').innerHTML=UPDATES.map(u=>`<p><b>${u[0]}</b> (${u[1]}): ${esc(u[2])}</p>`).join('');
+Rechner.init({esc,txt,themen:()=>D.th,neu(){if(D){const y=scrollY;WEG={};route();scrollTo(0,y)}}});
 let alt=null;try{const t=localStorage.getItem(KEY);if(t)alt=lesen(t)}catch{}
 if(alt)use(alt);else panel(true);
 navigator.storage?.persist?.();

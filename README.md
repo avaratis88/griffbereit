@@ -21,6 +21,17 @@ Das Repo enthält **keine Inhalte**. Sie kommen als `griffbereit-inhalte.txt` ü
     | Kopf | Kopf                             Tabelle, Leerzeile trennt zwei Tabellen
     %% ende                                   Pflicht
 
+Rechnerdaten stehen als `%%`-Zeilen vor `%% ende`, Felder getrennt durch ` | `:
+
+    %% dosis 6.5, 6.6 | Name | 30–60 mg/kg | max 4500 mg | konz 100 mg/ml; 5 mg/50 ml (Hinweis) | gewicht ideal | info … | quelle …
+    %% lauf 4.6 | Name | 0,05–1 µg/kg/min | max 15 IE/h | konz 5 mg/50 ml | info … | quelle …
+    %% rechner 7.2 | saeure-basen | gcs       Formelrechner oder Score am Thema, ids in rechnen.js
+    %% wert 7.3 | Schematitel | knoten | K: K+ [mmol/l] 1–12 | K<6 -> ziel Hinweis | sonst -> - Text ohne Ziel
+
+`wert`: Felder `X: Name [Einheit] von–bis =Vorgabe` oder `X: Name @score-id`. Die erste zutreffende Regel gilt. Bedingungen kennen `+ - * / ^ < > <= >= &` und Klammern. Fehlerhafte Zeilen überspringt die App, `node tests/rechnen-check.js inhalte.txt` meldet sie.
+
+Formeln und Scores liegen in `rechnen.js`, die Anzeige in `rechner-ui.js` und `rechner.css`. Eingaben zum Patienten werden nie gespeichert.
+
 `S.34` im Text verlinkt das Thema auf Buchseite 34.
 
 ## Linienplan
@@ -29,4 +40,4 @@ Das Repo enthält **keine Inhalte**. Sie kommen als `griffbereit-inhalte.txt` ü
 
 ## App ändern
 
-Bei jeder Änderung in `sw.js` die Versionsnummer in `CACHE` erhöhen und in `index.html` eine neue Version oben in `UPDATES` eintragen. Prüfen: `node tests/format-check.js [inhalte.txt]`.
+Bei jeder Änderung in `sw.js` die Versionsnummer in `CACHE` erhöhen und in `index.html` eine neue Version oben in `UPDATES` eintragen. Prüfen: `node tests/format-check.js [inhalte.txt]` und `node tests/rechnen-check.js [inhalte.txt]`.

@@ -1,6 +1,6 @@
 // Bei Änderungen an der App die Versionsnummer erhöhen
-const CACHE = 'griff-v3';
-const FILES = ['./', './index.html', './manifest.json', './format.js', './schema.js', './sofia.woff2', './icon-180.png', './icon-192.png', './icon-512.png'];
+const CACHE = 'griff-v4';
+const FILES = ['./', './index.html', './manifest.json', './format.js', './schema.js', './rechnen.js', './rechner-ui.js', './rechner.css', './sofia.woff2', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('griff-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

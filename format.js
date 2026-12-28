@@ -1,7 +1,7 @@
 // Liest den Inhaltstext. Wirft bei Formatfehlern einen Error mit .zeile.
 function lesen(text) {
   const fehler = (n, m) => { throw Object.assign(Error(m), { zeile: n }); };
-  const D = { stand: '', hinweis: '', syn: [], k: [], th: [] };
+  const D = { stand: '', hinweis: '', syn: [], k: [], th: [], rz: [] };
   let K = null, T = null, A = null, F = null, tabelle = null;
   // @8-9 = Buchseite, @{ERC 2025} = andere Quelle, beides zusammen möglich
   const seite = s => { const q = /\s*@\{([^}]+)\}/.exec(s); if (q) s = s.replace(q[0], ''); const m = /\s*@(\d+(?:-\d+)?)/.exec(s); return m ? [s.replace(m[0], ''), m[1], q?.[1] || ''] : [s, '', q?.[1] || '']; };
@@ -21,7 +21,8 @@ function lesen(text) {
     if (!z.startsWith('|')) tabelle = null;
     if (!z) return;
     if (z.startsWith('%%')) {
-      if (m = /^%% (stand|hinweis|syn) (.+)$/.exec(z)) m[1] === 'syn' ? D.syn.push(m[2].split(',').map(x => x.trim())) : D[m[1]] = m[2];
+      if (m = /^%% (dosis|lauf|wert|rechner) (.+)$/.exec(z)) D.rz.push({ art: m[1], t: m[2], n });  // ausgewertet in rechnen.js
+      else if (m = /^%% (stand|hinweis|syn) (.+)$/.exec(z)) m[1] === 'syn' ? D.syn.push(m[2].split(',').map(x => x.trim())) : D[m[1]] = m[2];
       return;
     }
     if (m = /^# (\S+) (.+)$/.exec(z)) { fertig(n); K = { n: m[1], t: m[2], th: [] }; D.k.push(K); T = null; return; }
