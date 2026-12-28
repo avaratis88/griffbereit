@@ -62,7 +62,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .spr{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:16px calc(-1*max(3vw,16px)) 0;padding:3px max(3vw,16px)}
 .spr button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--soft);font-size:15px;font-weight:600;color:var(--link)}
 .sek{padding-top:32px}.sek>h2{font-size:clamp(20px,2.5vw,24px);margin-bottom:8px}
-.pg{color:var(--mut);font-size:15px;font-weight:400;font-stretch:100%;white-space:nowrap;margin-left:8px}
+.pg{color:var(--mut);font-size:15px;font-weight:400;font-stretch:100%;margin-left:8px}
 ul.k{margin:0;padding:0;list-style:none}ul.k li{padding:7px 0 7px 18px;max-width:76ch;position:relative;overflow-wrap:break-word}
 ul.k li:before{content:'';position:absolute;left:0;top:17px;width:8px;height:2px;background:var(--link)}
 .cave,.pru{max-width:78ch;margin:8px 0;padding:9px 14px;border-radius:6px;overflow-wrap:break-word}
@@ -147,6 +147,7 @@ footer{margin-top:44px;border-top:1px solid var(--line);padding-block:20px 80px}
 {
 // Neue Version immer oben eintragen und CACHE in sw.js erhöhen
 const UPDATES=[
+ ['1.1','28.12.2026','Themen und Abschnitte zeigen ihre Quelle: Leitlinie mit Jahr oder Buchseite. Verweise auf Themen ohne Buchseite.'],
  ['1.0','28.12.2026','Erste Version: Kapitel, Suche, Fließschemata mit Schritt-für-Schritt-Ansicht, gemerkte Themen.']];
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const lies=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},schreib=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}};
@@ -157,7 +158,7 @@ if(!Array.isArray(GEM))GEM=[];
 // Text mit Seitenverweisen: S.34 springt zum Thema auf Buchseite 34
 const PT={'●':'<i class="pt p1"></i>','◐':'<i class="pt p2"></i>','○':'<i class="pt"></i>'};
 const txt=(s,gs=[])=>{let h=mark(s,gs);
- return h.replace(/[●◐○]/g,c=>PT[c]).replace(/\bS\.(\d+)/g,(a,n)=>{const t=SEI[n];return t?`<a href="#${t.length===1?'t'+t[0].id:'s'+n}" title="${esc(t.map(x=>x.t).join(', '))}">S.&nbsp;${n}</a>`:`S.&nbsp;${n}`})};
+ return h.replace(/[●◐○]/g,c=>PT[c]).replace(/\bS\.(\d+)/g,(a,n)=>{const t=SEI[n];return t?`<a href="#${t.length===1?'t'+t[0].id:'s'+n}" title="${esc(t.map(x=>x.t).join(', '))}">S.&nbsp;${n}</a>`:`S.&nbsp;${n}`}).replace(/\bThema (\d+\.\d+[a-z]?)/g,(a,n)=>{const t=D.th.find(t=>t.id===n);return t?`<a href="#t${n}">${esc(t.t)}</a>`:a})};
 const mark=(s,gs)=>{if(!gs.length)return esc(s);const f=fold(s),r=[];
  for(const g of gs)for(const w of g)for(let i=f.indexOf(w);i>=0;i=f.indexOf(w,i+w.length))if(!KURZ(w)||wort(f,i,w))r.push([i,i+w.length]);
  r.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);let o='',p=0;for(const[a,b]of r){if(a<p)continue;o+=esc(s.slice(p,a))+'<mark>'+esc(s.slice(a,b))+'</mark>';p=b}return o+esc(s.slice(p))};
@@ -166,8 +167,9 @@ const KURZ=w=>w.length<4,wort=(f,i,w)=>!/[a-z0-9]/.test(f[i-1]||' ')&&!/[a-z0-9]
 const hat=(f,w)=>{for(let i=f.indexOf(w);i>=0;i=f.indexOf(w,i+1))if(!KURZ(w)||wort(f,i,w))return true;return false};
 const gruppen=q=>fold(q).split(/\s+/).filter(Boolean).map(w=>{const s=new Set([w]);for(const g of SYN)if(g.includes(w))g.forEach(x=>s.add(x));return[...s]});
 
-const buch=s=>s?`<span class="pg">Buch S.&nbsp;${s}</span>`:'';
-const zeile=(t,extra='')=>`<li><a href="#t${t.id}"><span>${esc(t.id)}</span><span style="white-space:normal;color:inherit;font-size:16px"><b>${esc(t.t)}</b>${extra}</span><span>S.&nbsp;${t.s}</span></a></li>`;
+const qu=x=>[x.q&&esc(x.q),x.s&&`Buch S.&nbsp;${x.s}`].filter(Boolean).join(', '),buch=x=>qu(x)?`<span class="pg">${qu(x)}</span>`:'';
+const sn=(s,x)=>s?`S.&nbsp;${s}`:esc((x.q||'').split(',')[0]);
+const zeile=(t,extra='')=>`<li><a href="#t${t.id}"><span>${esc(t.id)}</span><span style="white-space:normal;color:inherit;font-size:16px"><b>${esc(t.t)}</b>${extra}</span><span>${sn(t.s,t)}</span></a></li>`;
 const mk=t=>`<button class="mk" data-m="${t.id}" aria-pressed="${GEM.includes(t.id)}" aria-label="${esc(t.t)} merken" title="Merken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z"/></svg></button>`;
 
 const tab=z=>{const n=z[0].length,spk=n>2&&z.slice(1).every(r=>r.slice(1).every(c=>/^[●◐○–]$/.test(c)));
@@ -180,7 +182,7 @@ const nd=n=>`<div class="nd ${n.a}" data-n="${n.id}"><b>${txt(n.t)}</b>${n.d.len
 
 let T=null,WEG={},st={};
 const fluss=(f,i)=>{const w=Math.max(...f.r.map(r=>r.length));
- return`<section class="sek" id="a${i}"><div class="fk"><h2>${esc(f.t)}${buch(f.s)}</h2><div class="um" role="group" aria-label="Ansicht"><button data-mod="schema" aria-pressed="${MOD==='schema'}">Schema</button><button data-mod="schritt" aria-pressed="${MOD!=='schema'}">Schritt für Schritt</button></div></div>
+ return`<section class="sek" id="a${i}"><div class="fk"><h2>${esc(f.t)}${buch(f)}</h2><div class="um" role="group" aria-label="Ansicht"><button data-mod="schema" aria-pressed="${MOD==='schema'}">Schema</button><button data-mod="schritt" aria-pressed="${MOD!=='schema'}">Schritt für Schritt</button></div></div>
  ${f.h?`<p class="meta" style="margin:4px 0 0">${esc(f.h)}</p>`:''}
  ${MOD==='schema'?`<div class="fr"${w>2?' tabindex="0" role="region" aria-label="Schema, seitlich verschiebbar"':''}><div class="fc" data-i="${i}" style="--fw:${w>2?w*158:0}px"><svg aria-hidden="true"></svg>${f.r.map(r=>`<div class="rw">${r.map(nd).join('')}</div>`).join('')}</div></div>`:`<div class="sf" data-f="${i}">${schritt(f,i)}</div>`}</section>`};
 const knoten=(f,id)=>f.r.flat().find(n=>n.id===id);
@@ -196,9 +198,9 @@ function heim(){
 function thema(t){
  const i=D.th.indexOf(t),v=D.th[i-1],n=D.th[i+1],ab=t.a.map((x,j)=>[x,j]).filter(([x])=>x.t);
  document.title=t.t+' – Griffbereit';
- $('out').innerHTML=`<div class="seite"><div class="kopf" style="padding-top:0"><div><h1>${esc(t.t)}</h1><p class="meta">${esc(t.k.n)} ${esc(t.k.t)}, Buch S.&nbsp;${t.s}</p></div>${mk(t)}</div>
+ $('out').innerHTML=`<div class="seite"><div class="kopf" style="padding-top:0"><div><h1>${esc(t.t)}</h1><p class="meta">${esc(t.k.n)} ${esc(t.k.t)}. Quelle: ${qu(t)}</p></div>${mk(t)}</div>
  ${ab.length>2?`<nav class="spr" aria-label="Abschnitte">${ab.map(([x,j])=>`<button data-s="${j}">${esc(x.t)}</button>`).join('')}</nav>`:''}
- ${t.a.map((x,j)=>x.r?fluss(x,j):`<section class="sek" id="a${j}"${x.t?'':' style="padding-top:16px"'}>${x.t?`<h2>${esc(x.t)}${String(x.s)!==String(t.s)?buch(x.s):''}</h2>`:''}${inhalt(x.i)}</section>`).join('')}
+ ${t.a.map((x,j)=>x.r?fluss(x,j):`<section class="sek" id="a${j}"${x.t?'':' style="padding-top:16px"'}>${x.t?`<h2>${esc(x.t)}${x.q||String(x.s)!==String(t.s)?buch(x):''}</h2>`:''}${inhalt(x.i)}</section>`).join('')}
  <nav class="nb" aria-label="Benachbarte Themen">${v?`<a href="#t${v.id}"><small>Zurück</small>${esc(v.t)}</a>`:''}${n?`<a href="#t${n.id}"><small>Weiter</small>${esc(n.t)}</a>`:''}</nav></div>`;
  pfeile()}
 function treffer(q){
@@ -226,7 +228,7 @@ function route(zurueck){
  for(const[i,a]of[['sch','schemata'],['gem','gemerkt']])h===a?$(i).setAttribute('aria-current','page'):$(i).removeAttribute('aria-current');
  $('gem').classList.toggle('an',GEM.length>0);
  if(t)thema(t);else if(q)treffer(q);
- else if(h==='schemata')liste('Fließschemata',D.k.map(k=>{const f=k.th.flatMap(t=>t.f.map(f=>[t,f]));return f.length?`<h2>${esc(k.t)}</h2><ul class="tl">${f.map(([t,f])=>`<li><a href="#t${t.id}/${t.a.indexOf(f)}"><span>${t.id}</span><b>${esc(f.t)}</b><span>S.&nbsp;${f.s||t.s}</span></a></li>`).join('')}</ul>`:''}).join(''));
+ else if(h==='schemata')liste('Fließschemata',D.k.map(k=>{const f=k.th.flatMap(t=>t.f.map(f=>[t,f]));return f.length?`<h2>${esc(k.t)}</h2><ul class="tl">${f.map(([t,f])=>`<li><a href="#t${t.id}/${t.a.indexOf(f)}"><span>${t.id}</span><b>${esc(f.t)}</b><span>${sn(f.s||!f.q&&t.s,f.q?f:t)}</span></a></li>`).join('')}</ul>`:''}).join(''));
  else if(h==='gemerkt'){const g=GEM.map(id=>D.th.find(t=>t.id===id)).filter(Boolean);liste('Gemerkte Themen',g.length?`<ul class="tl">${g.map(t=>zeile(t)).join('')}</ul>`:'<p class="meta">Noch nichts gemerkt. Auf einer Themenseite oben rechts das Lesezeichen antippen.</p>')}
  else if(/^s\d+$/.test(h)&&SEI[h.slice(1)])liste('Buchseite '+h.slice(1),`<ul class="tl">${SEI[h.slice(1)].map(t=>zeile(t)).join('')}</ul>`);
  else heim();

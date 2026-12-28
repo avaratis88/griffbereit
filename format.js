@@ -3,7 +3,8 @@ function lesen(text) {
   const fehler = (n, m) => { throw Object.assign(Error(m), { zeile: n }); };
   const D = { stand: '', hinweis: '', syn: [], k: [], th: [] };
   let K = null, T = null, A = null, F = null, tabelle = null;
-  const seite = s => { const m = /\s*@(\d+(?:-\d+)?)/.exec(s); return m ? [s.replace(m[0], ''), m[1]] : [s, '']; };
+  // @8-9 = Buchseite, @{ERC 2025} = andere Quelle, beides zusammen möglich
+  const seite = s => { const q = /\s*@\{([^}]+)\}/.exec(s); if (q) s = s.replace(q[0], ''); const m = /\s*@(\d+(?:-\d+)?)/.exec(s); return m ? [s.replace(m[0], ''), m[1], q?.[1] || ''] : [s, '', q?.[1] || '']; };
   const tags = s => { const i = s.search(/\s#\S/); return i < 0 ? [s, []] : [s.slice(0, i), s.slice(i + 2).split(/,|\s#/).map(x => x.trim()).filter(Boolean)]; };
   const fertig = n => {
     if (!F) return;
@@ -26,14 +27,14 @@ function lesen(text) {
     if (m = /^# (\S+) (.+)$/.exec(z)) { fertig(n); K = { n: m[1], t: m[2], th: [] }; D.k.push(K); T = null; return; }
     if (m = /^## (\d+\.\d+[a-z]?) (.+)$/.exec(z)) {
       fertig(n); if (!K) fehler(n, 'Thema ohne Kapitel');
-      const [r, g] = tags(m[2]), [t, s] = seite(r), [von, bis] = s.split('-').map(Number);
-      if (!von) fehler(n, 'Thema ohne Buchseite');
-      T = { id: m[1], t: t.trim(), s, von, bis: bis || von, g, k: K, a: [], f: [] }; K.th.push(T); D.th.push(T); A = null; return;
+      const [r, g] = tags(m[2]), [t, s, q] = seite(r), [von, bis] = s.split('-').map(Number);
+      if (!von && !q) fehler(n, 'Thema ohne Quelle');
+      T = { id: m[1], t: t.trim(), s, q, von, bis: bis || von, g, k: K, a: [], f: [] }; K.th.push(T); D.th.push(T); A = null; return;
     }
     if (!T) fehler(n, 'Zeile ohne Thema');
     if (m = /^>> (.+)$/.exec(z)) {
-      fertig(n); const [r, h] = m[1].split(/\s\?(?=\S)/), [r2] = tags(r), [t, s] = seite(r2);
-      F = { t: t.trim(), s, h: h || '', r: [], e: [] }; T.a.push(F); T.f.push(F); A = null; return;
+      fertig(n); const [r, h] = m[1].split(/\s\?(?=\S)/), [r2] = tags(r), [t, s, q] = seite(r2);
+      F = { t: t.trim(), s, q, h: h || '', r: [], e: [] }; T.a.push(F); T.f.push(F); A = null; return;
     }
     if (F && (m = /^(\+?)([sqanwo]) (\w+) (.+)$/.exec(z))) {
       const [t, d] = m[4].split(/\s*\/\/\s*/), x = { a: m[2], id: m[3], t, d: d ? d.split(/\s+;\s+/).filter(Boolean) : [] };
@@ -48,8 +49,8 @@ function lesen(text) {
       return;
     }
     fertig(n);
-    if (m = /^=== (.+)$/.exec(z)) { const [r] = tags(m[1]), [t, s] = seite(r); A = { t: t.trim(), s, i: [] }; T.a.push(A); return; }
-    if (!A) { A = { t: '', s: '', i: [] }; T.a.push(A); }
+    if (m = /^=== (.+)$/.exec(z)) { const [r] = tags(m[1]), [t, s, q] = seite(r); A = { t: t.trim(), s, q, i: [] }; T.a.push(A); return; }
+    if (!A) { A = { t: '', s: '', q: '', i: [] }; T.a.push(A); }
     if (z.startsWith('|')) {
       const c = z.slice(1).split('|').map(x => x.trim());
       if (!tabelle) A.i.push({ k: '|', z: tabelle = [] }); else if (c.length !== tabelle[0].length) fehler(n, 'Spaltenzahl');

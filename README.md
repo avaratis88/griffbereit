@@ -9,7 +9,7 @@ Das Repo enthält **keine Inhalte**. Sie kommen als `griffbereit-inhalte.txt` ü
     %% griffbereit 1                          Kopfzeile, Pflicht
     %% stand … / %% hinweis … / %% syn a,b    Stand, Fußzeile, Synonymgruppe
     # 1 Kapitel
-    ## 1.1 Thema @8-9 #suchwort,suchwort      @ = Buchseite
+    ## 1.1 Thema @8-9 #suchwort,suchwort      @8-9 = Buchseite, @{ERC 2025} = andere Quelle
     >> Fließschema @8 ?Hinweis
     q id Titel // Detail ; Detail             s Start, q Frage, a Aktion, n Notfall, w Warnung, o Ziel
     +a id Titel                               + = gleiche Reihe wie der Knoten davor
